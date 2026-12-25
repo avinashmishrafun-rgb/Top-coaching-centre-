@@ -317,14 +317,28 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distPath)) {
+    const indexPath = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexPath)) {
       app.use(express.static(distPath));
       app.get('*', (req: Request, res: Response) => {
         if (req.path.startsWith('/api/')) {
           res.status(404).json({ error: 'API route not found' });
           return;
         }
-        res.sendFile(path.join(distPath, 'index.html'));
+        res.sendFile(indexPath);
+      });
+    } else {
+      console.error(
+        `Static build folder not found at "${distPath}". Run "npm run build" before starting in production mode.`
+      );
+      app.get('*', (req: Request, res: Response) => {
+        if (req.path.startsWith('/api/')) {
+          res.status(404).json({ error: 'API route not found' });
+          return;
+        }
+        res
+          .status(503)
+          .send('Static build folder (dist/) not found. Please run "npm run build" before starting the server.');
       });
     }
   }
