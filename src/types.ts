@@ -242,4 +242,5 @@ export interface InquiryRecord {
 }
 
 export type AppView = 'home' | 'admin' | 'student';
+export type PublicPage = 'home' | 'about' | 'courses' | 'results' | 'admission' | 'contact';
 export type AiToolId = 'teacher' | 'notes' | 'paper' | 'mcq' | 'homework' | 'doubt' | 'quiz';

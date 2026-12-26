@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -12,12 +12,44 @@ import { HomePage } from './components/HomePage';
 import { AuthModal } from './components/AuthModal';
 import { StudentPortal } from './components/StudentPortal';
 import { AdminDashboard } from './components/AdminDashboard';
-import type { AppView } from './types';
+import type { AppView, PublicPage } from './types';
+
+const VALID_PAGES: PublicPage[] = ['home', 'about', 'courses', 'results', 'admission', 'contact'];
+
+function parseHashPage(): PublicPage {
+  const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (VALID_PAGES.includes(raw as PublicPage)) {
+    return raw as PublicPage;
+  }
+  return 'home';
+}
 
 function AppShell() {
   const { authReady, user, isAdmin } = useAuth();
   const [view, setView] = useState<AppView>('home');
+  const [activePage, setActivePage] = useState<PublicPage>(() => parseHashPage());
   const [authOpen, setAuthOpen] = useState(false);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const nextPage = parseHashPage();
+      setActivePage(nextPage);
+      setView('home');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const handleNavigatePage = (page: PublicPage) => {
+    setView('home');
+    setActivePage(page);
+    const nextHash = page === 'home' ? '#/' : `#/${page}`;
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
 
   const handleOpenPortal = (target: AppView) => {
     if (!user) {
@@ -29,20 +61,7 @@ function AppShell() {
       return;
     }
     setView(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleNavigateHomeSection = (id: string) => {
-    if (view !== 'home') {
-      setView('home');
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    } else {
-      const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   if (!authReady) {
@@ -61,7 +80,7 @@ function AppShell() {
   if (view === 'admin' && user && isAdmin) {
     return (
       <AdminDashboard
-        onGoHome={() => setView('home')}
+        onGoHome={() => handleNavigatePage('home')}
         onPreviewStudent={() => setView('student')}
       />
     );
@@ -70,7 +89,7 @@ function AppShell() {
   if (view === 'student' && user) {
     return (
       <StudentPortal
-        onGoHome={() => setView('home')}
+        onGoHome={() => handleNavigatePage('home')}
         onSwitchToAdmin={isAdmin ? () => setView('admin') : undefined}
       />
     );
@@ -79,12 +98,15 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <Navbar
-        onNavigateHomeSection={handleNavigateHomeSection}
+        activePage={activePage}
+        onNavigatePage={handleNavigatePage}
         onOpenAuth={() => setAuthOpen(true)}
         onOpenPortal={handleOpenPortal}
       />
-      <main className="flex-1">
+      <main className="flex-1 flex flex-col">
         <HomePage
+          activePage={activePage}
+          onNavigatePage={handleNavigatePage}
           onOpenAuth={() => setAuthOpen(true)}
           onOpenPortal={handleOpenPortal}
         />
@@ -94,7 +116,7 @@ function AppShell() {
         onClose={() => setAuthOpen(false)}
         onSuccess={(targetView) => {
           setView(targetView);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: 'auto' });
         }}
       />
     </div>
